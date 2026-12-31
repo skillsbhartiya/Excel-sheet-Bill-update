@@ -5,7 +5,7 @@ export interface CodeGsConfig {
 
 export function buildCodeGs(config: CodeGsConfig): string {
   const safeSheetName = config.sheetName.trim().replace(/'/g, "\\'");
-  const safeModelName = (config.modelName.trim() || "gemini-2.5-flash").replace(
+  const safeModelName = (config.modelName.trim() || "gemini-3.5-flash-lite").replace(
     /'/g,
     "\\'"
   );
@@ -55,6 +55,147 @@ function doGet() {
     .setTitle('Invoice Scanner to Google Sheet')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
+}
+
+/**
+ * Direct sync endpoint for SheetLedger Web App (no Google Sign-In needed on phones).
+ * Accepts POST JSON: { action: 'info' | 'append', sheetName?: string, rows?: Array }
+ * Deploy with: Execute as "Me", Who has access "Anyone".
+ */
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? String(e.postData.contents) : '{}';
+    const body = JSON.parse(raw);
+    const action = String(body.action || 'info').trim();
+    const requestedSheet = String(body.sheetName || '').trim();
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = requestedSheet
+      ? (ss.getSheetByName(requestedSheet) || null)
+      : getTargetSheet_();
+
+    if (!sheet) {
+      return jsonResponse_({
+        success: false,
+        error: 'Sheet tab "' + requestedSheet + '" was not found.'
+      });
+    }
+
+    const tabs = ss.getSheets().map(function (s) {
+      return s.getName();
+    });
+
+    if (action === 'info') {
+      const info = getSheetSyncInfo_(sheet);
+      return jsonResponse_({
+        success: true,
+        spreadsheetName: ss.getName(),
+        spreadsheetUrl: ss.getUrl(),
+        sheetName: sheet.getName(),
+        tabs: tabs,
+        lastSerial: info.lastSerial,
+        nextSerial: info.lastSerial + 1,
+        lastDataRow: info.lastDataRow,
+        appendRow: info.appendRow,
+        existingInvoiceCounts: info.existingInvoiceCounts,
+        recentRows: info.recentRows
+      });
+    }
+
+    if (action === 'append') {
+      const incoming = Array.isArray(body.rows) ? body.rows : [];
+      if (incoming.length === 0) {
+        return jsonResponse_({ success: false, error: 'No rows provided to save.' });
+      }
+
+      const lock = LockService.getScriptLock();
+      lock.waitLock(30000);
+      try {
+        const info = getSheetSyncInfo_(sheet);
+        const writeStartRow = info.appendRow;
+        const numRows = incoming.length;
+        const useAutoSerial = body.autoSerial !== false;
+
+        const rowsToWrite = incoming.map(function (r, idx) {
+          const serialNum = useAutoSerial
+            ? info.lastSerial + 1 + idx
+            : toNumber_(r.no, info.lastSerial + 1 + idx);
+          const qty = round3_(Math.max(0, toNumber_(r.quantity, 0)));
+          const unitPrice = round2_(Math.max(0, toNumber_(r.unitPrice, 0)));
+          const totalPrice = round2_(Math.max(0, toNumber_(r.totalPrice, 0)));
+          const gstAmount = round2_(Math.max(0, toNumber_(r.gstAmount, 0)));
+          const grandTotal = round2_(toNumber_(r.grandTotal, totalPrice + gstAmount));
+
+          return [
+            Math.round(serialNum),
+            formatDateDDMMYYYY_(r.billingDate),
+            formatDateDDMMYYYY_(r.receivingDate),
+            String(r.invoiceNo || '').trim(),
+            String(r.projectName || '').trim(),
+            String(r.recievedFrom || '').trim(),
+            String(r.itemName || '').trim(),
+            String(r.purchaseBy || '').trim(),
+            qty,
+            String(r.unit || 'Pcs').trim(),
+            unitPrice,
+            totalPrice,
+            gstAmount,
+            grandTotal
+          ];
+        });
+
+        sheet.getRange(writeStartRow, 2, numRows, 3).setNumberFormat('@');
+        sheet.getRange(writeStartRow, 1, numRows, HEADERS.length).setValues(rowsToWrite);
+        sheet.getRange(writeStartRow, 1, numRows, 1).setNumberFormat('0');
+        sheet.getRange(writeStartRow, 9, numRows, 1).setNumberFormat('0.###');
+        sheet.getRange(writeStartRow, 11, numRows, 4).setNumberFormat('0.00');
+
+        const startSerial = rowsToWrite[0][0];
+        const endSerial = rowsToWrite[numRows - 1][0];
+
+        return jsonResponse_({
+          success: true,
+          spreadsheetName: ss.getName(),
+          spreadsheetUrl: ss.getUrl(),
+          sheetName: sheet.getName(),
+          tabs: tabs,
+          itemsAdded: numRows,
+          writeStartRow: writeStartRow,
+          writeEndRow: writeStartRow + numRows - 1,
+          startSerial: startSerial,
+          endSerial: endSerial,
+          lastSerial: endSerial,
+          nextSerial: endSerial + 1,
+          appendRow: writeStartRow + numRows
+        });
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
+    return jsonResponse_({ success: false, error: 'Unknown action: ' + action });
+  } catch (err) {
+    return jsonResponse_({
+      success: false,
+      error: (err && err.message) ? err.message : String(err)
+    });
+  }
+}
+
+function jsonResponse_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getSheetSyncInfo_(sheet) {
+  const lastSerialInfo = getLastSerialAndRow_(sheet);
+  return {
+    lastSerial: lastSerialInfo.lastSerial,
+    lastDataRow: lastSerialInfo.appendRow - 1,
+    appendRow: lastSerialInfo.appendRow,
+    existingInvoiceCounts: {},
+    recentRows: []
+  };
 }
 
 /**
@@ -289,9 +430,11 @@ function processInvoice(payload) {
       : lastSerialInfo.lastSerial + 1;
     const writeStartRow = lastSerialInfo.appendRow;
 
-    // Non-blocking duplicate Invoice No. check in Column D
+    // Fast non-blocking duplicate Invoice No. check in Column D (recent 500 rows with getValues)
     if (invoiceNo && lastSerialInfo.appendRow > 2) {
-      const existingInvoices = sheet.getRange(2, 4, lastSerialInfo.appendRow - 2, 1).getDisplayValues();
+      const checkStartRow = Math.max(2, lastSerialInfo.appendRow - 500);
+      const checkRowCount = lastSerialInfo.appendRow - checkStartRow;
+      const existingInvoices = sheet.getRange(checkStartRow, 4, checkRowCount, 1).getValues();
       const targetInv = invoiceNo.toLowerCase();
       let dupCount = 0;
       for (let d = 0; d < existingInvoices.length; d++) {
@@ -458,7 +601,7 @@ function callGeminiForInvoice_(base64Data, mimeType) {
     '8. If each item displays its own GST amount (or CGST+SGST), put the combined GST in gstAmount.',
     '9. For gstRate, return the combined GST percentage (e.g. CGST 9% + SGST 9% => 18, IGST 5% => 5). IMPORTANT: Also inspect any HSN/SAC tax summary table at the bottom and match each item HSN code to its GST %.',
     '10. If only a single bill-level GST total is shown, leave item gstAmount as 0 and set totalGstAmount accurately so the script splits it proportionally.',
-    '11. Double-check every single digit of quantity, unitPrice, totalPrice, and GST. All numeric values must be plain JSON numbers (no currency symbols or commas).'
+    '11. All numeric values must be plain JSON numbers (no currency symbols or commas).'
   ].join('\\n');
 
   const requestBody = {
@@ -600,17 +743,23 @@ function getLastSerialAndRow_(sheet) {
     return { lastSerial: 0, appendRow: lastRow + 1 };
   }
 
-  const values = sheet.getRange(1, 1, lastRow, HEADERS.length).getValues();
-  let lastDataRow = 1;
+  // Fast path: scan only the last 50 rows (Columns A-N) instead of the entire sheet
+  const tailWindow = 50;
+  const startRow = Math.max(1, lastRow - tailWindow + 1);
+  const numTailRows = lastRow - startRow + 1;
+  const tailValues = sheet.getRange(startRow, 1, numTailRows, HEADERS.length).getValues();
+  let lastDataRow = 0;
   let lastSerial = 0;
 
-  for (let i = values.length - 1; i >= 0; i--) {
-    const row = values[i];
-    const hasAnyContent = row.some(function (c) {
-      return c !== '' && c !== null && String(c).trim() !== '';
-    });
-    if (hasAnyContent && lastDataRow === 1) {
-      lastDataRow = i + 1;
+  for (let i = tailValues.length - 1; i >= 0; i--) {
+    const row = tailValues[i];
+    if (lastDataRow === 0) {
+      const hasAnyContent = row.some(function (c) {
+        return c !== '' && c !== null && String(c).trim() !== '';
+      });
+      if (hasAnyContent) {
+        lastDataRow = startRow + i;
+      }
     }
 
     if (lastSerial === 0) {
@@ -623,11 +772,27 @@ function getLastSerialAndRow_(sheet) {
       }
     }
 
-    if (lastDataRow > 1 && lastSerial > 0) {
-      break;
+    if (lastDataRow > 0 && lastSerial > 0) {
+      return { lastSerial: lastSerial, appendRow: lastDataRow + 1 };
     }
   }
 
+  // Fallback for sheets with >50 trailing blank/formatted rows: scan Column A only
+  if (startRow > 1) {
+    const colA = sheet.getRange(1, 1, startRow - 1, 1).getValues();
+    for (let i = colA.length - 1; i >= 0; i--) {
+      const cell = colA[i][0];
+      if (cell === '' || cell === null || cell instanceof Date) continue;
+      if (lastDataRow === 0) lastDataRow = i + 1;
+      const num = Number(String(cell).trim());
+      if (isFinite(num) && num > 0 && Math.floor(num) === num) {
+        lastSerial = num;
+        break;
+      }
+    }
+  }
+
+  if (lastDataRow === 0) lastDataRow = 1;
   return { lastSerial: lastSerial, appendRow: lastDataRow + 1 };
 }
 
@@ -1627,15 +1792,15 @@ export function buildIndexHtml(): string {
         var reader = new FileReader();
         reader.onload = function (evt) {
           var rawDataUrl = evt.target.result;
-          // Keep native resolution for images under 1.8 MB so small digits stay razor-sharp
-          if (file.size <= 1.8 * 1024 * 1024) {
+          // Keep small images untouched; compress larger phone photos for faster upload & extraction
+          if (file.size <= 450 * 1024) {
             callback(rawDataUrl, file.type === 'image/png' ? 'image/png' : 'image/jpeg', file.size);
             return;
           }
 
           var img = new Image();
           img.onload = function () {
-            var maxEdge = 2200;
+            var maxEdge = 1600;
             var w = img.width;
             var h = img.height;
             if (w > maxEdge || h > maxEdge) {
@@ -1648,7 +1813,7 @@ export function buildIndexHtml(): string {
             canvas.height = h;
             var ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
-            var resized = canvas.toDataURL('image/jpeg', 0.90);
+            var resized = canvas.toDataURL('image/jpeg', 0.82);
             var estBytes = Math.round((resized.length * 3) / 4);
             callback(resized, 'image/jpeg', estBytes);
           };

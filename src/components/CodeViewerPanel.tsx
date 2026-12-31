@@ -147,9 +147,9 @@ export function CodeViewerPanel({
             <input
               id="cfg-model-name"
               type="text"
-              value={modelName ?? "gemini-2.5-flash"}
+              value={modelName ?? "gemini-3.5-flash-lite"}
               onChange={(e) => onModelNameChange(e.target.value)}
-              placeholder="gemini-2.5-flash"
+              placeholder="gemini-3.5-flash-lite"
               className="w-full h-9 px-3 text-xs font-mono text-slate-900 bg-white border border-slate-300 rounded-lg focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 focus:outline-none"
             />
           </div>

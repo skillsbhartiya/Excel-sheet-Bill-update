@@ -14,6 +14,7 @@ export interface SheetRowItem {
   gstAmount: number;
   grandTotal: number;
   gstRateApplied?: number;
+  savedToSheet?: boolean;
 }
 
 export interface ColumnDefinition {
