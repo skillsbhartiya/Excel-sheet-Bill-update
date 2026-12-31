@@ -1,0 +1,6 @@
+{
+  "name": "SheetLedger — Invoice to Google Sheets Script Builder",
+  "description": "Generate and test a complete Google Apps Script Web App (Code.gs and Index.html) that extracts multi-item invoices using Gemini and appends Columns A–N directly to Google Sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
