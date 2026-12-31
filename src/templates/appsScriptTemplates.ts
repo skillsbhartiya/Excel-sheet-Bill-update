@@ -86,6 +86,7 @@ function setupSheetHeaders() {
  * @param {string} payload.receivingDate  YYYY-MM-DD or DD/MM/YYYY date string
  * @param {string} payload.gstMode        'auto' (calculate according to bill) or 'fixed'
  * @param {number|string} payload.gstRate Manual GST % when gstMode is 'fixed' (e.g. 5, 10, 15, 18, 28, 0)
+ * @param {number|string} payload.startSerial Optional manual starting serial (blank = auto from last serial + 1)
  * @return {Object} Result summary for the Web App UI
  */
 function processInvoice(payload) {
@@ -279,7 +280,13 @@ function processInvoice(payload) {
   try {
     const sheet = getTargetSheet_();
     const lastSerialInfo = getLastSerialAndRow_(sheet);
-    const nextStartSerial = lastSerialInfo.lastSerial + 1;
+    const manualSerialRaw = payload.startSerial !== undefined && payload.startSerial !== null
+      ? String(payload.startSerial).trim()
+      : '';
+    const manualSerial = manualSerialRaw ? parseInt(manualSerialRaw, 10) : NaN;
+    const nextStartSerial = isFinite(manualSerial) && manualSerial > 0
+      ? manualSerial
+      : lastSerialInfo.lastSerial + 1;
     const writeStartRow = lastSerialInfo.appendRow;
 
     // Non-blocking duplicate Invoice No. check in Column D
@@ -368,6 +375,9 @@ function processInvoice(payload) {
     return {
       success: true,
       itemsAdded: numRows,
+      sheetName: sheet.getName(),
+      writeStartRow: writeStartRow,
+      writeEndRow: writeStartRow + numRows - 1,
       startSerial: nextStartSerial,
       endSerial: nextStartSerial + numRows - 1,
       billingDate: billingDate,
@@ -574,13 +584,13 @@ function getTargetSheet_() {
 }
 
 /**
- * Finds the last numeric serial number in Column A and the next row to append to.
- * Example: if the last row in Column A is 3217, returns { lastSerial: 3217, appendRow: lastRow + 1 }.
+ * Finds the last numeric serial number in Column A and the next empty row to append to.
+ * Scans Columns A–N from the bottom so trailing blank/formatted rows never leave gaps.
+ * Example: if the last serial in Column A is 3217, returns { lastSerial: 3217, appendRow: lastDataRow + 1 }.
  */
 function getLastSerialAndRow_(sheet) {
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) {
-    // Check if row 1 actually holds a numeric serial (no header row)
     if (lastRow === 1) {
       const firstVal = Number(sheet.getRange(1, 1).getValue());
       if (isFinite(firstVal) && firstVal > 0 && Math.floor(firstVal) === firstVal) {
@@ -590,20 +600,35 @@ function getLastSerialAndRow_(sheet) {
     return { lastSerial: 0, appendRow: lastRow + 1 };
   }
 
-  const colAValues = sheet.getRange(1, 1, lastRow, 1).getValues();
+  const values = sheet.getRange(1, 1, lastRow, HEADERS.length).getValues();
+  let lastDataRow = 1;
   let lastSerial = 0;
 
-  for (let i = colAValues.length - 1; i >= 0; i--) {
-    const cell = colAValues[i][0];
-    if (cell === '' || cell === null || cell instanceof Date) continue;
-    const num = Number(String(cell).trim());
-    if (isFinite(num) && num > 0 && Math.floor(num) === num) {
-      lastSerial = num;
+  for (let i = values.length - 1; i >= 0; i--) {
+    const row = values[i];
+    const hasAnyContent = row.some(function (c) {
+      return c !== '' && c !== null && String(c).trim() !== '';
+    });
+    if (hasAnyContent && lastDataRow === 1) {
+      lastDataRow = i + 1;
+    }
+
+    if (lastSerial === 0) {
+      const cell = row[0];
+      if (cell !== '' && cell !== null && !(cell instanceof Date)) {
+        const num = Number(String(cell).trim());
+        if (isFinite(num) && num > 0 && Math.floor(num) === num) {
+          lastSerial = num;
+        }
+      }
+    }
+
+    if (lastDataRow > 1 && lastSerial > 0) {
       break;
     }
   }
 
-  return { lastSerial: lastSerial, appendRow: lastRow + 1 };
+  return { lastSerial: lastSerial, appendRow: lastDataRow + 1 };
 }
 
 /**
@@ -1207,14 +1232,29 @@ export function buildIndexHtml(): string {
           </div>
         </div>
 
-        <div class="field">
-          <label class="label" for="receivingDate">Receiving Date</label>
-          <input
-            type="date"
-            id="receivingDate"
-            class="input"
-            required
-          />
+        <div class="grid-2">
+          <div class="field">
+            <label class="label" for="receivingDate">Receiving Date</label>
+            <input
+              type="date"
+              id="receivingDate"
+              class="input"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label class="label" for="startSerial">Start Serial (Optional)</label>
+            <input
+              type="number"
+              id="startSerial"
+              class="input"
+              min="1"
+              step="1"
+              placeholder="Auto from last row"
+              inputmode="numeric"
+            />
+          </div>
         </div>
 
         <div class="field">
@@ -1276,6 +1316,7 @@ export function buildIndexHtml(): string {
       var purchaseByInput = document.getElementById('purchaseBy');
       var projectNameInput = document.getElementById('projectName');
       var receivingDateInput = document.getElementById('receivingDate');
+      var startSerialInput = document.getElementById('startSerial');
       var gstRateSelect = document.getElementById('gstRateSelect');
       var customGstWrap = document.getElementById('customGstWrap');
       var customGstInput = document.getElementById('customGstInput');
@@ -1470,11 +1511,29 @@ export function buildIndexHtml(): string {
           ? ' · GST ' + res.gstRateOverride + '% (' + Number(res.totalGst || 0).toFixed(2) + ')'
           : ' · GST ' + Number(res.totalGst || 0).toFixed(2);
 
+        var locationText = '';
+        if (res.sheetName) {
+          locationText = ' · Tab "' + res.sheetName + '"';
+          if (res.writeStartRow) {
+            locationText += res.writeStartRow === res.writeEndRow
+              ? ' (Row ' + res.writeStartRow + ')'
+              : ' (Rows ' + res.writeStartRow + '–' + res.writeEndRow + ')';
+          }
+        }
+
+        if (startSerialInput) {
+          startSerialInput.value = '';
+          if (res.endSerial) {
+            startSerialInput.placeholder = 'Auto: #' + (Number(res.endSerial) + 1);
+          }
+        }
+
         statusBox.className = 'status visible success';
         statusBox.innerHTML =
           '<div class="status-title">' + count + ' ' + itemWord + ' added to Google Sheet</div>' +
           '<div class="status-meta">' +
             'Serial ' + escapeHtml(serialText) +
+            escapeHtml(locationText) +
             (res.invoiceNo ? ' · Invoice ' + escapeHtml(res.invoiceNo) : '') +
             (res.vendorName ? ' · ' + escapeHtml(res.vendorName) : '') +
             gstMeta +
@@ -1663,7 +1722,8 @@ export function buildIndexHtml(): string {
           projectName: projectName,
           receivingDate: receivingDate,
           gstMode: gstMode,
-          gstRate: gstRate
+          gstRate: gstRate,
+          startSerial: startSerialInput ? startSerialInput.value.trim() : ''
         };
 
         setLoading(true);
