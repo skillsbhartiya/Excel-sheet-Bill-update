@@ -309,64 +309,85 @@ export function LiveExtractorView({
         }),
       });
 
-      const data = (await response.json()) as ExtractionResponse;
-      if (!response.ok || !data.success) {
+      const rawText = await response.text();
+      let data: Partial<ExtractionResponse> = {};
+      try {
+        data = JSON.parse(rawText) as ExtractionResponse;
+      } catch {
+        if (response.status === 413) {
+          throw new Error(
+            "File is too large for the serverless request limit (4.5 MB). Please crop or upload a smaller JPG/PNG/PDF."
+          );
+        }
+        if (response.status === 404) {
+          throw new Error(
+            "Extraction endpoint (/api/extract-invoice) was not found on this deployment. Push the latest update to GitHub so Vercel enables /api/extract-invoice."
+          );
+        }
+        throw new Error(
+          rawText.trim().slice(0, 180) ||
+            `Server returned HTTP ${response.status} without valid JSON.`
+        );
+      }
+
+      if (!response.ok || !data.success || !Array.isArray(data.rows)) {
         throw new Error(data.error || "Failed to extract invoice line items.");
       }
 
-      setRows((prev) => [...prev, ...data.rows]);
-      setNextSerialInput(String(data.endSerial + 1));
+      const fullData = data as ExtractionResponse;
+      setRows((prev) => [...prev, ...fullData.rows]);
+      setNextSerialInput(String(fullData.endSerial + 1));
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       if (cameraInputRef.current) cameraInputRef.current.value = "";
 
-      const itemLabel = data.itemsAdded === 1 ? "item" : "items";
+      const itemLabel = fullData.itemsAdded === 1 ? "item" : "items";
       const range =
-        data.startSerial === data.endSerial
-          ? `#${data.startSerial}`
-          : `#${data.startSerial}–#${data.endSerial}`;
+        fullData.startSerial === fullData.endSerial
+          ? `#${fullData.startSerial}`
+          : `#${fullData.startSerial}–#${fullData.endSerial}`;
 
       const gstNote =
         gstMode === "fixed" && gstRate !== null
-          ? ` · GST ${gstRate}% (${formatMoney(data.totalGst)})`
-          : ` · GST ${formatMoney(data.totalGst)}`;
+          ? ` · GST ${gstRate}% (${formatMoney(fullData.totalGst)})`
+          : ` · GST ${formatMoney(fullData.totalGst)}`;
 
-      const warnings = Array.isArray(data.verificationWarnings)
-        ? data.verificationWarnings
+      const warnings = Array.isArray(fullData.verificationWarnings)
+        ? fullData.verificationWarnings
         : [];
 
-      if (gstMode === "auto" && data.totalGst === 0) {
+      if (gstMode === "auto" && fullData.totalGst === 0) {
         setStatusMessage({
           type: "warning",
-          title: `${data.itemsAdded} ${itemLabel} extracted with 0.00 GST`,
+          title: `${fullData.itemsAdded} ${itemLabel} extracted with 0.00 GST`,
           detail: `Serial ${range}${
-            data.invoiceNo ? ` · Invoice ${data.invoiceNo}` : ""
+            fullData.invoiceNo ? ` · Invoice ${fullData.invoiceNo}` : ""
           }. If this bill includes GST, pick 5%, 10%, 18%, or Custom % above and re-process.`,
           warnings,
-          billCheck: data.billCheck,
+          billCheck: fullData.billCheck,
         });
       } else if (warnings.length > 0) {
         setStatusMessage({
           type: "warning",
-          title: `${data.itemsAdded} ${itemLabel} extracted — please verify`,
+          title: `${fullData.itemsAdded} ${itemLabel} extracted — please verify`,
           detail: `Serial ${range}${
-            data.invoiceNo ? ` · Invoice ${data.invoiceNo}` : ""
-          }${data.vendorName ? ` · ${data.vendorName}` : ""}${gstNote} · Total ${formatMoney(
-            data.grandTotal
+            fullData.invoiceNo ? ` · Invoice ${fullData.invoiceNo}` : ""
+          }${fullData.vendorName ? ` · ${fullData.vendorName}` : ""}${gstNote} · Total ${formatMoney(
+            fullData.grandTotal
           )}`,
           warnings,
-          billCheck: data.billCheck,
+          billCheck: fullData.billCheck,
         });
       } else {
         setStatusMessage({
           type: "success",
-          title: `${data.itemsAdded} ${itemLabel} extracted and appended`,
+          title: `${fullData.itemsAdded} ${itemLabel} extracted and appended`,
           detail: `Serial ${range}${
-            data.invoiceNo ? ` · Invoice ${data.invoiceNo}` : ""
-          }${data.vendorName ? ` · ${data.vendorName}` : ""}${gstNote} · Total ${formatMoney(
-            data.grandTotal
+            fullData.invoiceNo ? ` · Invoice ${fullData.invoiceNo}` : ""
+          }${fullData.vendorName ? ` · ${fullData.vendorName}` : ""}${gstNote} · Total ${formatMoney(
+            fullData.grandTotal
           )}`,
-          billCheck: data.billCheck,
+          billCheck: fullData.billCheck,
         });
       }
     } catch (err) {
