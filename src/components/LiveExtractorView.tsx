@@ -892,19 +892,15 @@ export function LiveExtractorView() {
   const grandTotalSum = rows.reduce((sum, r) => sum + r.grandTotal, 0);
 
   return (
-    <div className="space-y-6">
-      {/* Centered Invoice Form */}
-      <section className="max-w-[540px] mx-auto w-full bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
-        <div className="mb-4">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-            Invoice Scanner
-          </h1>
-        </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4 flex-1 flex flex-col">
+    <div className="space-y-4">
+      {/* Centered BSL-Themed Invoice Form */}
+      <section className="max-w-[540px] mx-auto w-full bg-white border border-[#d7ebe2] rounded-xl overflow-hidden shadow-xs">
+        <div className="h-1 w-full bg-gradient-to-r from-[#0b8a6b] via-[#36C592] to-[#C7D140]" />
+        <div className="p-4 sm:p-5">
+          <form onSubmit={handleSubmit} className="space-y-3 flex-1 flex flex-col">
             {/* Upload Dropzone */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-[#4C4B4F] mb-1">
                 Invoice image or PDF
               </label>
               <div
@@ -926,33 +922,33 @@ export function LiveExtractorView() {
                   const file = e.dataTransfer.files?.[0];
                   if (file) handleFile(file);
                 }}
-                className={`border border-dashed rounded-lg p-4 text-center transition-colors ${
+                className={`border border-dashed rounded-lg p-3 text-center transition-colors ${
                   isDragging
-                    ? "border-teal-600 bg-teal-50/60"
-                    : "border-slate-300 bg-slate-50/70"
+                    ? "border-[#16a078] bg-[#e6f8f1]"
+                    : "border-[#a8dcc8] bg-[#f4fbf8]/80"
                 }`}
               >
-                <p className="text-sm font-medium text-slate-800">
+                <p className="text-sm font-medium text-[#34363A]">
                   Drop an invoice here, or pick from device
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5 mb-3">
+                <p className="text-[11px] text-slate-500 mt-0.5 mb-2.5">
                   JPG, PNG, or PDF up to 18 MB
                 </p>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center justify-center gap-1.5 h-10 px-3 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-3 text-xs font-semibold text-[#34363A] bg-white border border-[#c7e4d8] rounded-lg hover:bg-[#effaf5] hover:border-[#36C592] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <Upload className="w-3.5 h-3.5 text-slate-600" />
+                    <Upload className="w-3.5 h-3.5 text-[#0b8a6b]" />
                     Choose File
                   </button>
                   <button
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
-                    className="inline-flex items-center justify-center gap-1.5 h-10 px-3 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-3 text-xs font-semibold text-[#34363A] bg-white border border-[#c7e4d8] rounded-lg hover:bg-[#effaf5] hover:border-[#36C592] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <Camera className="w-3.5 h-3.5 text-slate-600" />
+                    <Camera className="w-3.5 h-3.5 text-[#0b8a6b]" />
                     Take Photo
                   </button>
                 </div>
@@ -1020,11 +1016,11 @@ export function LiveExtractorView() {
             </div>
 
             {/* Manual Fields */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label
                   htmlFor="live-purchase-by"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block text-xs font-semibold text-[#4C4B4F] mb-1"
                 >
                   Purchase by
                 </label>
@@ -1034,13 +1030,13 @@ export function LiveExtractorView() {
                   value={purchaseBy}
                   onChange={(e) => setPurchaseBy(e.target.value)}
                   placeholder="e.g., Virendra"
-                  className="w-full h-10 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 focus:outline-none"
+                  className="w-full h-9 px-3 text-sm text-[#34363A] bg-white border border-[#cdded7] rounded-lg focus:border-[#16a078] focus:ring-2 focus:ring-[#36C592]/25 focus:outline-none"
                 />
               </div>
               <div>
                 <label
                   htmlFor="live-project-name"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block text-xs font-semibold text-[#4C4B4F] mb-1"
                 >
                   Project Name
                 </label>
@@ -1050,16 +1046,16 @@ export function LiveExtractorView() {
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
                   placeholder="e.g., VE"
-                  className="w-full h-10 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 focus:outline-none"
+                  className="w-full h-9 px-3 text-sm text-[#34363A] bg-white border border-[#cdded7] rounded-lg focus:border-[#16a078] focus:ring-2 focus:ring-[#36C592]/25 focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label
                   htmlFor="live-receiving-date"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block text-xs font-semibold text-[#4C4B4F] mb-1"
                 >
                   Receiving Date
                 </label>
@@ -1068,13 +1064,13 @@ export function LiveExtractorView() {
                   type="date"
                   value={receivingDate}
                   onChange={(e) => setReceivingDate(e.target.value)}
-                  className="w-full h-10 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 focus:outline-none tabular-nums"
+                  className="w-full h-9 px-3 text-sm text-[#34363A] bg-white border border-[#cdded7] rounded-lg focus:border-[#16a078] focus:ring-2 focus:ring-[#36C592]/25 focus:outline-none tabular-nums"
                 />
               </div>
               <div>
                 <label
                   htmlFor="live-next-serial"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block text-xs font-semibold text-[#4C4B4F] mb-1"
                 >
                   Next Serial (Col A)
                 </label>
@@ -1086,18 +1082,18 @@ export function LiveExtractorView() {
                   value={nextSerialInput}
                   onChange={(e) => setNextSerialInput(e.target.value)}
                   placeholder="e.g., 3218"
-                  className="w-full h-10 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 focus:outline-none font-mono tabular-nums"
+                  className="w-full h-9 px-3 text-sm text-[#34363A] bg-white border border-[#cdded7] rounded-lg focus:border-[#16a078] focus:ring-2 focus:ring-[#36C592]/25 focus:outline-none font-mono tabular-nums"
                 />
                 {canRenumberPreview ? (
                   <button
                     type="button"
                     onClick={handleRenumberPreview}
-                    className="mt-1 text-[11px] font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2 cursor-pointer"
+                    className="mt-1 text-[11px] font-semibold text-[#0b8a6b] hover:text-[#065f4a] underline underline-offset-2 cursor-pointer"
                   >
                     Renumber current rows from #{parsedNextSerial}
                   </button>
                 ) : (
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-0.5 text-[11px] text-slate-500">
                     Editable anytime. Auto-advances after each bill.
                   </p>
                 )}
@@ -1105,18 +1101,18 @@ export function LiveExtractorView() {
             </div>
 
             {/* GST Rate Mode */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <div
                 className={
                   gstSelect === "custom"
-                    ? "grid grid-cols-1 sm:grid-cols-12 gap-3"
+                    ? "grid grid-cols-1 sm:grid-cols-12 gap-2.5"
                     : ""
                 }
               >
                 <div className={gstSelect === "custom" ? "sm:col-span-7" : ""}>
                   <label
                     htmlFor="live-gst-mode"
-                    className="block text-xs font-semibold text-slate-700 mb-1"
+                    className="block text-xs font-semibold text-[#4C4B4F] mb-1"
                   >
                     GST Rate
                   </label>
@@ -1124,7 +1120,7 @@ export function LiveExtractorView() {
                     id="live-gst-mode"
                     value={gstSelect}
                     onChange={(e) => setGstSelect(e.target.value)}
-                    className="w-full h-10 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 focus:outline-none"
+                    className="w-full h-9 px-3 text-sm text-[#34363A] bg-white border border-[#cdded7] rounded-lg focus:border-[#16a078] focus:ring-2 focus:ring-[#36C592]/25 focus:outline-none"
                   >
                     <option value="auto">Calculate according to bill (Auto)</option>
                     <option value="5">5% GST</option>
@@ -1141,7 +1137,7 @@ export function LiveExtractorView() {
                   <div className="sm:col-span-5">
                     <label
                       htmlFor="live-gst-custom"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
+                      className="block text-xs font-semibold text-[#4C4B4F] mb-1"
                     >
                       Custom GST (%)
                     </label>
@@ -1154,7 +1150,7 @@ export function LiveExtractorView() {
                       value={customGstInput}
                       onChange={(e) => setCustomGstInput(e.target.value)}
                       placeholder="e.g., 15"
-                      className="w-full h-10 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 focus:outline-none font-mono tabular-nums"
+                      className="w-full h-9 px-3 text-sm text-[#34363A] bg-white border border-[#cdded7] rounded-lg focus:border-[#16a078] focus:ring-2 focus:ring-[#36C592]/25 focus:outline-none font-mono tabular-nums"
                     />
                   </div>
                 )}
@@ -1290,11 +1286,11 @@ export function LiveExtractorView() {
               )}
             </div>
 
-            <div className="pt-2 mt-auto">
+            <div className="pt-1 mt-auto">
               <button
                 type="submit"
                 disabled={isProcessing}
-                className="w-full h-11 inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-65 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full h-10 sm:h-11 inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-white bg-gradient-to-r from-[#0b8a6b] to-[#17ad80] hover:from-[#087258] hover:to-[#10936d] disabled:opacity-65 disabled:cursor-not-allowed rounded-lg transition-all shadow-xs cursor-pointer whitespace-nowrap"
               >
                 {isProcessing && <Loader2 className="w-4 h-4 animate-spin" />}
                 {isProcessing
@@ -1349,13 +1345,14 @@ export function LiveExtractorView() {
               </div>
             )}
           </form>
+        </div>
       </section>
 
       {/* Full-Width Live Google Sheet Preview Table */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="bg-white border border-[#d7ebe2] rounded-xl overflow-hidden shadow-xs">
+        <div className="px-4 sm:px-6 py-3 border-b border-[#e2f0ea] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-sm sm:text-base font-bold text-[#34363A]">
               Preview Sheet Output (Columns A–N)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -1379,7 +1376,7 @@ export function LiveExtractorView() {
                 type="button"
                 disabled={isSavingPending}
                 onClick={handleSaveUnsavedRows}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0b8a6b] hover:bg-[#087258] disabled:opacity-60 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {isSavingPending ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1428,7 +1425,7 @@ export function LiveExtractorView() {
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse min-w-[1180px]">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr className="bg-[#f4fbf8] border-b border-[#d7ebe2] text-[#4C4B4F]">
                 {SHEET_COLUMNS.map((col) => {
                   const isNumeric = ["A", "I", "K", "L", "M", "N"].includes(
                     col.letter
@@ -1440,7 +1437,7 @@ export function LiveExtractorView() {
                         isNumeric ? "text-right" : "text-left"
                       }`}
                     >
-                      <span className="font-mono text-[10px] text-teal-700 mr-1">
+                      <span className="font-mono text-[10px] text-[#0b8a6b] mr-1">
                         {col.letter}
                       </span>
                       {col.header}
