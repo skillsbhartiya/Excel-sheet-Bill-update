@@ -589,10 +589,22 @@ Return all numeric values as plain numbers without currency symbols or commas.`;
 const APPS_SCRIPT_URL_PATTERN =
   /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
+app.get("/api/sheet-sync", (_req, res) => {
+  const envUrl = (process.env.SHEET_WEBHOOK_URL || "").trim();
+  const configured = APPS_SCRIPT_URL_PATTERN.test(envUrl);
+  return res.json({ configured });
+});
+
 app.post("/api/sheet-sync", async (req, res) => {
   try {
     const { webhookUrl, action, rows, sheetName, autoSerial } = req.body ?? {};
-    const cleanUrl = typeof webhookUrl === "string" ? webhookUrl.trim() : "";
+    const requestedUrl =
+      typeof webhookUrl === "string" ? webhookUrl.trim() : "";
+    const envUrl = (process.env.SHEET_WEBHOOK_URL || "").trim();
+    const cleanUrl =
+      requestedUrl && requestedUrl !== "__SERVER_DEFAULT__"
+        ? requestedUrl
+        : envUrl;
 
     if (!APPS_SCRIPT_URL_PATTERN.test(cleanUrl)) {
       const isSheetLink = cleanUrl.includes("docs.google.com/spreadsheets");

@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   RefreshCw,
+  Smartphone,
   Trash2,
   Upload,
   X,
@@ -17,6 +18,7 @@ import { ExtractionResponse, SHEET_COLUMNS, SheetRowItem } from "../types";
 const STORAGE_ROWS_KEY = "sheetledger_preview_rows_v1";
 const STORAGE_PREFS_KEY = "sheetledger_prefs_v1";
 const STORAGE_SHEET_SYNC_KEY = "sheetledger_sheet_sync_v1";
+const SERVER_DEFAULT_SENTINEL = "__SERVER_DEFAULT__";
 const APPS_SCRIPT_URL_PATTERN =
   /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
@@ -188,7 +190,9 @@ export function LiveExtractorView({
   const [isConnectingSheet, setIsConnectingSheet] = useState(false);
   const [isSavingPending, setIsSavingPending] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [copiedPhoneLink, setCopiedPhoneLink] = useState(false);
   const syncInputRef = useRef<HTMLInputElement | null>(null);
+  const autoConnectRanRef = useRef(false);
 
   // Persist rows and form preferences
   useEffect(() => {
@@ -218,15 +222,48 @@ export function LiveExtractorView({
 
   useEffect(() => {
     try {
-      if (sheetSync) {
+      if (sheetSync && sheetSync.webhookUrl !== SERVER_DEFAULT_SENTINEL) {
         localStorage.setItem(STORAGE_SHEET_SYNC_KEY, JSON.stringify(sheetSync));
-      } else {
+      } else if (!sheetSync) {
         localStorage.removeItem(STORAGE_SHEET_SYNC_KEY);
       }
     } catch {
       // ignore
     }
   }, [sheetSync]);
+
+  // Auto-connect from ?sheet= phone link OR server-side SHEET_WEBHOOK_URL env var
+  useEffect(() => {
+    if (autoConnectRanRef.current) return;
+    autoConnectRanRef.current = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const paramSheetUrl = (params.get("sheet") || "").trim();
+
+    if (paramSheetUrl && APPS_SCRIPT_URL_PATTERN.test(paramSheetUrl)) {
+      // Clean ?sheet= from URL bar while saving it in localStorage
+      params.delete("sheet");
+      const nextSearch = params.toString();
+      const cleanPath = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState({}, "", cleanPath);
+      void handleConnectSheet(paramSheetUrl, true);
+      return;
+    }
+
+    if (sheetSync) return;
+
+    fetch("/api/sheet-sync")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { configured?: boolean } | null) => {
+        if (data?.configured) {
+          void handleConnectSheet(SERVER_DEFAULT_SENTINEL, true);
+        }
+      })
+      .catch(() => {
+        // ignore silently if offline
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const callSheetSync = async (
     url: string,
@@ -266,8 +303,12 @@ export function LiveExtractorView({
     return data;
   };
 
-  const handleConnectSheet = async (urlOverride?: string) => {
+  const handleConnectSheet = async (
+    urlOverride?: string,
+    silentOnSuccess = false
+  ) => {
     const trimmed = (urlOverride ?? webhookInput).trim();
+    const isServerDefault = trimmed === SERVER_DEFAULT_SENTINEL;
     setSyncError(null);
 
     if (!trimmed) {
@@ -275,14 +316,14 @@ export function LiveExtractorView({
       return;
     }
 
-    if (trimmed.includes("docs.google.com/spreadsheets")) {
+    if (!isServerDefault && trimmed.includes("docs.google.com/spreadsheets")) {
       setSyncError(
         "Yeh Google Sheet ka view link hai — isse direct save nahi hota. Sheet mein Extensions → Apps Script → Deploy → Web app (Execute as: Me, Access: Anyone) khol kar '/exec' wala link copy karke yahan paste karo."
       );
       return;
     }
 
-    if (!APPS_SCRIPT_URL_PATTERN.test(trimmed)) {
+    if (!isServerDefault && !APPS_SCRIPT_URL_PATTERN.test(trimmed)) {
       setSyncError(
         "URL '/exec' pe khatam hona chahiye (https://script.google.com/macros/s/.../exec)."
       );
@@ -298,24 +339,50 @@ export function LiveExtractorView({
         sheetName: String(info.sheetName || "Sheet1"),
         spreadsheetName: String(info.spreadsheetName || "Google Sheet"),
       });
-      setWebhookInput(trimmed);
+      if (!isServerDefault) {
+        setWebhookInput(trimmed);
+      }
       setShowSyncSetup(false);
       if (Number.isInteger(nextSerialNum) && nextSerialNum >= 1) {
         setNextSerialInput(String(nextSerialNum));
       }
-      setStatusMessage({
-        type: "success",
-        title: `Auto-Save connected to "${String(info.sheetName || "Sheet1")}"`,
-        detail: `Last serial #${Number(info.lastSerial || 0)} · Next row will start at #${Number(
-          info.nextSerial || 1
-        )}.`,
-      });
+      if (!silentOnSuccess) {
+        setStatusMessage({
+          type: "success",
+          title: `Auto-Save connected to "${String(info.sheetName || "Sheet1")}"`,
+          detail: `Last serial #${Number(info.lastSerial || 0)} · Next row will start at #${Number(
+            info.nextSerial || 1
+          )}.`,
+        });
+      }
     } catch (err) {
-      setSyncError(
-        err instanceof Error ? err.message : "Could not connect to Google Sheet."
-      );
+      if (!isServerDefault) {
+        setSyncError(
+          err instanceof Error ? err.message : "Could not connect to Google Sheet."
+        );
+      }
     } finally {
       setIsConnectingSheet(false);
+    }
+  };
+
+  const handleCopyPhoneLink = async () => {
+    if (!sheetSync) return;
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const link =
+      sheetSync.webhookUrl === SERVER_DEFAULT_SENTINEL
+        ? baseUrl
+        : `${baseUrl}?sheet=${encodeURIComponent(sheetSync.webhookUrl)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedPhoneLink(true);
+      window.setTimeout(() => setCopiedPhoneLink(false), 2200);
+    } catch {
+      setStatusMessage({
+        type: "warning",
+        title: "Copy blocked by browser",
+        detail: link,
+      });
     }
   };
 
@@ -1136,7 +1203,7 @@ export function LiveExtractorView({
             {/* Compact Auto-Save Connection Strip */}
             <div className="pt-1">
               {sheetSync && !showSyncSetup ? (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs">
                   <div className="flex items-center gap-1.5 min-w-0 text-emerald-900">
                     <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                     <span className="font-semibold truncate">
@@ -1144,6 +1211,19 @@ export function LiveExtractorView({
                     </span>
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleCopyPhoneLink}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 cursor-pointer whitespace-nowrap"
+                      title="Copy auto-connected link to open on your phone"
+                    >
+                      {copiedPhoneLink ? (
+                        <Check className="w-3 h-3" />
+                      ) : (
+                        <Smartphone className="w-3 h-3" />
+                      )}
+                      {copiedPhoneLink ? "Copied Link" : "Phone Link"}
+                    </button>
                     <button
                       type="button"
                       disabled={isConnectingSheet}
@@ -1156,17 +1236,19 @@ export function LiveExtractorView({
                       />
                       Sync
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWebhookInput(sheetSync.webhookUrl);
-                        setSyncError(null);
-                        setShowSyncSetup(true);
-                      }}
-                      className="text-[11px] font-medium text-emerald-800 hover:underline cursor-pointer"
-                    >
-                      Change
-                    </button>
+                    {sheetSync.webhookUrl !== SERVER_DEFAULT_SENTINEL && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWebhookInput(sheetSync.webhookUrl);
+                          setSyncError(null);
+                          setShowSyncSetup(true);
+                        }}
+                        className="text-[11px] font-medium text-emerald-800 hover:underline cursor-pointer"
+                      >
+                        Change
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (

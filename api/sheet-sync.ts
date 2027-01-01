@@ -15,13 +15,19 @@ const APPS_SCRIPT_URL_PATTERN =
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method === "OPTIONS") {
-    res.setHeader("Allow", "POST, OPTIONS");
+    res.setHeader("Allow", "GET, POST, OPTIONS");
     return res.status(204).end();
   }
 
+  if (req.method === "GET") {
+    const envUrl = (process.env.SHEET_WEBHOOK_URL || "").trim();
+    const configured = APPS_SCRIPT_URL_PATTERN.test(envUrl);
+    return res.status(200).json({ configured });
+  }
+
   if (req.method !== "POST") {
-    res.setHeader("Allow", "POST, OPTIONS");
-    return res.status(405).json({ error: "Method not allowed. Use POST." });
+    res.setHeader("Allow", "GET, POST, OPTIONS");
+    return res.status(405).json({ error: "Method not allowed. Use GET or POST." });
   }
 
   try {
@@ -36,8 +42,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       bodyObj = req.body as Record<string, unknown>;
     }
 
-    const cleanUrl =
+    const requestedUrl =
       typeof bodyObj.webhookUrl === "string" ? bodyObj.webhookUrl.trim() : "";
+    const envUrl = (process.env.SHEET_WEBHOOK_URL || "").trim();
+    const cleanUrl =
+      requestedUrl && requestedUrl !== "__SERVER_DEFAULT__"
+        ? requestedUrl
+        : envUrl;
     const action = bodyObj.action;
     const rows = bodyObj.rows;
     const sheetName =
