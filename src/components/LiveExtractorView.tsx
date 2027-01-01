@@ -61,15 +61,7 @@ interface SelectedFileState {
   dataUrl: string;
 }
 
-interface LiveExtractorViewProps {
-  onOpenCodeGs: () => void;
-  onOpenIndexHtml: () => void;
-}
-
-export function LiveExtractorView({
-  onOpenCodeGs,
-  onOpenIndexHtml,
-}: LiveExtractorViewProps) {
+export function LiveExtractorView() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -900,38 +892,14 @@ export function LiveExtractorView({
   const grandTotalSum = rows.reduce((sum, r) => sum + r.grandTotal, 0);
 
   return (
-    <div className="space-y-8">
-      {/* Intro & Split Workspace */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        {/* Left: Live Test Form */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 flex flex-col">
-          <div className="mb-5">
-            <p className="text-xs font-medium text-slate-500 mb-1.5">
-              Google Apps Script · Columns A to N
-            </p>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
-              Invoice Extractor &amp; Sheet Preview
-            </h1>
-            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              Test your invoice extraction live here before deploying{" "}
-              <button
-                type="button"
-                onClick={onOpenCodeGs}
-                className="font-mono text-xs text-teal-700 hover:underline underline-offset-2 font-medium cursor-pointer"
-              >
-                Code.gs
-              </button>{" "}
-              and{" "}
-              <button
-                type="button"
-                onClick={onOpenIndexHtml}
-                className="font-mono text-xs text-teal-700 hover:underline underline-offset-2 font-medium cursor-pointer"
-              >
-                Index.html
-              </button>{" "}
-              to Google Sheets.
-            </p>
-          </div>
+    <div className="space-y-6">
+      {/* Centered Invoice Form */}
+      <section className="max-w-[540px] mx-auto w-full bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+        <div className="mb-4">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            Invoice Scanner
+          </h1>
+        </div>
 
           <form onSubmit={handleSubmit} className="space-y-4 flex-1 flex flex-col">
             {/* Upload Dropzone */}
@@ -1381,113 +1349,6 @@ export function LiveExtractorView({
               </div>
             )}
           </form>
-        </div>
-
-        {/* Right: Exact Deliverables Summary */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-slate-200">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Ready-to-Deploy Apps Script Package
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Both files are pre-configured for Columns A–N and proportional
-                  GST calculation.
-                </p>
-              </div>
-              <span className="text-xs font-mono text-slate-500 tabular-nums">
-                14 columns (A–N)
-              </span>
-            </div>
-
-            <div className="divide-y divide-slate-100 mt-2">
-              <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <span className="font-mono">Code.gs</span>
-                    <span className="text-slate-300" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-xs font-normal text-slate-500">
-                      Backend &amp; Gemini parser
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-1 max-w-xl leading-relaxed">
-                    Reads <span className="font-mono">GEMINI_API_KEY</span> from
-                    Script Properties, extracts every item as JSON, calculates
-                    proportional GST, locks concurrent writes, formats{" "}
-                    <span className="font-mono">DD/MM/YYYY</span> as plain text,
-                    and auto-increments Column A serial numbers.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenCodeGs}
-                  className="px-3.5 py-2 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center"
-                >
-                  Open Code.gs
-                </button>
-              </div>
-
-              <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <span className="font-mono">Index.html</span>
-                    <span className="text-slate-300" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-xs font-normal text-slate-500">
-                      Mobile Web App UI
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-1 max-w-xl leading-relaxed">
-                    Touch-friendly interface with file upload and phone camera
-                    capture (<span className="font-mono">JPG/PNG/PDF</span>),
-                    automatic photo resizing, remembered{" "}
-                    <span className="font-medium">Purchase by</span> and{" "}
-                    <span className="font-medium">Project Name</span> inputs, a{" "}
-                    <span className="font-medium">GST Rate</span> selector (Auto,
-                    5%, 10%, 12%, 18%, 28%, 0%, or Custom %), and per-item GST %
-                    confirmation.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenIndexHtml}
-                  className="px-3.5 py-2 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center"
-                >
-                  Open Index.html
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Exact A-N Column Grid Strip */}
-          <div className="pt-4 mt-4 border-t border-slate-200">
-            <p className="text-xs font-semibold text-slate-700 mb-3">
-              Mapped Sheet Schema (Columns A–N)
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-y-2.5 gap-x-4 text-xs">
-              {SHEET_COLUMNS.map((col) => (
-                <div
-                  key={col.letter}
-                  className="flex items-baseline gap-1.5 min-w-0"
-                >
-                  <span className="font-mono text-[11px] font-semibold text-teal-700 shrink-0">
-                    {col.letter}
-                  </span>
-                  <span
-                    className="text-slate-800 font-medium truncate"
-                    title={col.header}
-                  >
-                    {col.header}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* Full-Width Live Google Sheet Preview Table */}
